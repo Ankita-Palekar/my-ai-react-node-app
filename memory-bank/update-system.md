@@ -34,3 +34,4 @@
 # update 6
 1. Make Banner in the carausel Slide
 2. Rest all looks fine so keep it as it is
+

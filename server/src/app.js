@@ -1,7 +1,10 @@
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const express = require('express');
 const cors = require('cors');
 
 const productRoutes = require('./routes/product.routes');
+const authRoutes = require('./routes/auth.routes');
+const orderRoutes = require('./routes/order.routes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -16,6 +19,8 @@ app.get('/api/health', (req, res) => {
 
 // Feature routes mounted under /api/products
 app.use('/api/products', productRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/orders', orderRoutes);
 
 // Error handler (must be after routes)
 app.use(errorHandler);

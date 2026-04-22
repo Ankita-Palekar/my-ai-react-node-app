@@ -1,15 +1,15 @@
 import type { FC } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '../store/store';
 import { clearCart, removeFromCart, updateQuantity } from '../store/cartSlice';
+import { useAuth } from '../context/AuthContext';
 
-interface CartPageProps {
-  onGoHome: () => void;
-  onGoToProducts: () => void;
-  onBuyNow: () => void;
-}
+const BACKEND_URL = 'http://localhost:3000';
 
-const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => {
+const CartPage: FC = () => {
+  const navigate = useNavigate();
+  const { userId, userEmail, logout } = useAuth();
   const items = useSelector((state: RootState) => state.cart.items);
   const dispatch = useDispatch<AppDispatch>();
 
@@ -22,22 +22,52 @@ const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => 
     }
   };
 
+  const handleBuyNow = async () => {
+    try {
+      await fetch(`${BACKEND_URL}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
+        }),
+      });
+    } catch {
+      // order save failed silently — still navigate to thank-you
+    }
+    dispatch(clearCart());
+    navigate('/thankyou');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <header className="flex items-center justify-between px-8 py-4 bg-white shadow-sm">
         <h1 className="text-xl font-semibold text-slate-900">Cart</h1>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
           <button
-            onClick={onGoHome}
+            onClick={() => navigate('/')}
             className="rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
           >
             Home
           </button>
           <button
-            onClick={onGoToProducts}
+            onClick={() => navigate('/products')}
             className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
           >
             Products
+          </button>
+          <button
+            onClick={() => navigate('/orders')}
+            className="rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            My Orders
+          </button>
+          <span className="text-xs text-slate-400 hidden sm:block">{userEmail}</span>
+          <button
+            onClick={logout}
+            className="rounded-full border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+          >
+            Logout
           </button>
         </div>
       </header>
@@ -46,7 +76,7 @@ const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => 
           <div className="mt-10 text-center space-y-4">
             <p className="text-slate-500">Your cart is empty.</p>
             <button
-              onClick={onGoToProducts}
+              onClick={() => navigate('/products')}
               className="rounded-full bg-blue-600 px-6 py-2 text-sm font-medium text-white hover:bg-blue-700"
             >
               Go to Products
@@ -80,16 +110,22 @@ const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => 
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-4">
-                    <span className="text-sm text-slate-700">${item.price}</span>
+                    <span className="text-sm text-slate-700">${Number(item.price).toFixed(2)}</span>
                     <div className="inline-flex items-center gap-2">
                       <button
                         className="h-8 w-8 rounded-full border border-slate-300 text-slate-700 flex items-center justify-center text-sm disabled:opacity-40"
-                        disabled={item.quantity <= 0}
+                        disabled={item.quantity <= 1}
                         onClick={() => handleQuantityChange(item.id, String(item.quantity - 1))}
                       >
                         -
                       </button>
-                      <span className="min-w-[1.5rem] text-center text-sm">{item.quantity}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={item.quantity}
+                        onChange={e => handleQuantityChange(item.id, e.target.value)}
+                        className="w-14 text-center rounded-lg border border-slate-300 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
                       <button
                         className="h-8 w-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm hover:bg-blue-700"
                         onClick={() => handleQuantityChange(item.id, String(item.quantity + 1))}
@@ -98,7 +134,7 @@ const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => 
                       </button>
                     </div>
                     <span className="text-sm font-semibold text-emerald-600">
-                      ${item.price * item.quantity}
+                      ${(item.price * item.quantity).toFixed(2)}
                     </span>
                     <button
                       className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
@@ -112,10 +148,10 @@ const CartPage: FC<CartPageProps> = ({ onGoHome, onGoToProducts, onBuyNow }) => 
             </div>
             <div className="mt-6 flex items-center justify-between">
               <p className="text-base font-semibold text-slate-900">
-                Total: <span className="text-emerald-600">${totalAmount}</span>
+                Total: <span className="text-emerald-600">${totalAmount.toFixed(2)}</span>
               </p>
               <button
-                onClick={onBuyNow}
+                onClick={handleBuyNow}
                 className="rounded-full bg-emerald-600 px-6 py-2 text-sm font-medium text-white shadow hover:bg-emerald-700"
               >
                 Buy Now
