@@ -1,22 +1,40 @@
 // import './App.css';
 import { useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { useMutation } from '@apollo/client/react';
+import { gql } from '@apollo/client/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Home from './components/Home';
 import ProductsPage from './components/ProductsPage';
 import CartPage from './components/CartPage';
 import OrdersPage from './components/OrdersPage';
 
-const BACKEND_URL = 'http://localhost:3000';
 type AuthMode = 'signin' | 'signup';
+
+interface AuthPayload { id: number; email: string; }
+interface AuthData { signup?: AuthPayload; signin?: AuthPayload; }
+
+const SIGNUP = gql`
+  mutation Signup($email: String!, $password: String!) {
+    signup(email: $email, password: $password) { id email }
+  }
+`;
+const SIGNIN = gql`
+  mutation Signin($email: String!, $password: String!) {
+    signin(email: $email, password: $password) { id email }
+  }
+`;
 
 function LoginPage() {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
+
+  const [signupMutation, { loading: signupLoading }] = useMutation<AuthData>(SIGNUP);
+  const [signinMutation, { loading: signinLoading }] = useMutation<AuthData>(SIGNIN);
+  const loading = signupLoading || signinLoading;
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -24,25 +42,16 @@ function LoginPage() {
       setError('Please enter your email and password.');
       return;
     }
-    setLoading(true);
     setError('');
     try {
-      const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/signin';
-      const res = await fetch(`${BACKEND_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.message || 'Something went wrong');
-        return;
-      }
-      login(json.data.id, json.data.email);
-    } catch {
-      setError('Could not reach the server. Please try again.');
-    } finally {
-      setLoading(false);
+      const vars = { variables: { email, password } };
+      const { data } = mode === 'signup'
+        ? await signupMutation(vars)
+        : await signinMutation(vars);
+      const user = data?.signup ?? data?.signin;
+      if (user) login(user.id, user.email);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     }
   };
 

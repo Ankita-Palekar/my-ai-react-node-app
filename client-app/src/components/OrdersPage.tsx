@@ -1,6 +1,7 @@
 import type { FC } from 'react';
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client/core';
 import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../store/store';
 import { addToCart } from '../store/cartSlice';
@@ -16,33 +17,24 @@ interface Order {
   thumbnail?: string;
 }
 
-const BACKEND_URL = 'http://localhost:3000';
+const GET_ORDERS = gql`
+  query GetOrders($userId: Int!) {
+    orders(userId: $userId) {
+      order_id product_id quantity order_date title price thumbnail
+    }
+  }
+`;
 
 const OrdersPage: FC = () => {
   const navigate = useNavigate();
   const { userId, userEmail, logout } = useAuth();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const dispatch = useDispatch<AppDispatch>();
 
-  useEffect(() => {
-    if (!userId) return;
-    const fetchOrders = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${userId}`);
-        const data = await res.json();
-        setOrders(data.data || []);
-      } catch {
-        setError('Failed to load orders.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchOrders();
-  }, [userId]);
+  const { data, loading, error } = useQuery<{ orders: Order[] }>(GET_ORDERS, {
+    variables: { userId },
+    skip: !userId,
+  });
+  const orders: Order[] = data?.orders ?? [];
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -79,7 +71,7 @@ const OrdersPage: FC = () => {
 
       <main className="flex-1 px-8 py-6 max-w-4xl mx-auto w-full">
         {loading && <p className="text-slate-500 mt-4">Loading orders…</p>}
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-4 text-sm text-red-600">{error.message}</p>}
 
         {!loading && !error && orders.length === 0 && (
           <div className="mt-10 text-center space-y-4">

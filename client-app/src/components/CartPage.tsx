@@ -1,17 +1,24 @@
 import type { FC } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useMutation } from '@apollo/client/react';
+import { gql } from '@apollo/client/core';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '../store/store';
 import { clearCart, removeFromCart, updateQuantity } from '../store/cartSlice';
 import { useAuth } from '../context/AuthContext';
 
-const BACKEND_URL = 'http://localhost:3000';
+const PLACE_ORDER = gql`
+  mutation PlaceOrder($userId: Int!, $items: [OrderItemInput!]!) {
+    placeOrder(userId: $userId, items: $items)
+  }
+`;
 
 const CartPage: FC = () => {
   const navigate = useNavigate();
   const { userId, userEmail, logout } = useAuth();
   const items = useSelector((state: RootState) => state.cart.items);
   const dispatch = useDispatch<AppDispatch>();
+  const [placeOrder] = useMutation(PLACE_ORDER);
 
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
@@ -24,13 +31,11 @@ const CartPage: FC = () => {
 
   const handleBuyNow = async () => {
     try {
-      await fetch(`${BACKEND_URL}/api/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await placeOrder({
+        variables: {
           userId,
           items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
-        }),
+        },
       });
     } catch {
       // order save failed silently — still navigate to thank-you

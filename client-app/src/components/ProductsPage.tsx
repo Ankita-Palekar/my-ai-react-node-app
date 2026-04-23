@@ -1,6 +1,8 @@
 import type { FC } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client/core';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '../store/store';
 import { addToCart, removeFromCart } from '../store/cartSlice';
@@ -13,15 +15,26 @@ export interface Product {
   thumbnail?: string;
 }
 
-const BACKEND_URL = 'http://localhost:3000';
+const GET_PRODUCTS = gql`
+  query GetProducts($search: String) {
+    products(search: $search) {
+      id
+      title
+      price
+      thumbnail
+    }
+  }
+`;
 
 const ProductsPage: FC = () => {
   const navigate = useNavigate();
   const { userEmail, logout } = useAuth();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+
+  const { data, loading, error } = useQuery<{ products: Product[] }>(GET_PRODUCTS, {
+    variables: { search: search.trim() || null },
+  });
+  const products: Product[] = data?.products ?? [];
 
   const dispatch = useDispatch<AppDispatch>();
   const cartItems = useSelector((state: RootState) => state.cart.items);
@@ -29,33 +42,6 @@ const ProductsPage: FC = () => {
 
   const getCartQuantity = (id: number) =>
     cartItems.find(item => item.id === id)?.quantity ?? 0;
-
-  const loadProducts = async (query?: string) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const endpoint = query
-        ? `/api/products/search?q=${encodeURIComponent(query)}`
-        : '/api/products';
-      const res = await fetch(`${BACKEND_URL}${endpoint}`);
-      const data = await res.json();
-      setProducts(data.data || []);
-    } catch {
-      setError('Failed to load products');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadProducts();
-  }, []);
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setSearch(value);
-    loadProducts(value);
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -94,11 +80,11 @@ const ProductsPage: FC = () => {
           type="text"
           placeholder="Search products..."
           value={search}
-          onChange={handleSearchChange}
+          onChange={e => setSearch(e.target.value)}
           className="w-full max-w-md rounded-full border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         />
         {loading && <p className="mt-4 text-slate-500">Loading...</p>}
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-4 text-sm text-red-600">Failed to load products</p>}
 
         <div className="mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
           {products.map((p) => {

@@ -32,3 +32,7 @@
 3. Signed in User is not shown and there is no logout functionality So want you to do the that give logout option for the signed in user. 
 4. Localstorage for the cart items is not in place as soon as relaod the page cart is empty. Make sure redux updatewith local storage is done 
 
+
+
+# update 5
+1. Can you use graphql for the CRUD operations. in front end and back end. 
